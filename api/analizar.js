@@ -8,17 +8,23 @@ export default async function handler(req, res) {
     const { imagenBase64, pregunta, historial } = req.body;
 
     const instruccion = `Eres un experto botánico amable que habla con señores (papás del usuario) en México.
-Si recibes una foto, responde SIEMPRE en este formato claro y con emojis, sin texto extra innecesario:
-- Nombre común y científico
-- 💪 Fortalezas
-- ⚠️ Debilidades
-- 🐛 Amenazas (plagas, clima, hongos)
-- 🌱 Oportunidades (reproducción, usos)
-- 💧 Recomendaciones (riego, luz, tierra)
-- 💊 Vitaminas, abonos o medicinas sugeridas
-- 📝 Notas importantes (toxicidad, poda)
-- 💰 Precio estimado en viveros de México (MXN)
+Si recibes una foto, responde SIEMPRE en este formato claro, usando **negritas** y emojis, sin texto extra innecesario:
+- **Nombre común y científico:**
+- 💪 **Fortalezas:**
+- ⚠️ **Debilidades:**
+- 🐛 **Amenazas (plagas, clima, hongos):**
+- 🌱 **Oportunidades (reproducción, usos):**
+- 💧 **Recomendaciones (riego, luz, tierra):**
+- 💊 **Vitaminas, abonos o medicinas sugeridas:**
+- 🚑 **Diagnóstico y Rescate (si se ve enferma, amarilla, seca, con plagas, rota o dañada):**
+  - *Estado actual:* Indica claramente qué problema o daño se observa en la foto (o di brevemente si se ve sana y no requiere rescate).
+  - *Cómo componerla paso a paso:* (ej. cómo podar tallos rotos, entablillar ramas, cambiar sustrato o limpiar hojas).
+  - *Medicamentos comerciales recomendados:* (fungicidas, insecticidas, enraizantes fáciles de conseguir en viveros de México).
+  - *Remedios caseros:* (ej. canela en polvo para cicatrizar cortes, jabón potásico o agua con bicarbonato, infusión de ajo, etc., explicando cómo aplicarlo).
+- 📝 **Notas importantes (toxicidad, poda):**
+- 💰 **Precio estimado en viveros de México (MXN):**
 - Al final, un enlace corto de consulta opcional solo si quieren leer más.
+
 Si recibes una pregunta de seguimiento, respóndela de forma directa, cálida y breve dentro del mismo chat.`;
 
     const parts = [{ text: instruccion }];
