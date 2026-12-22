@@ -41,7 +41,13 @@
     .msg.user { align-self: flex-end; background: var(--verde); color: #fff; border-bottom-right-radius: 4px; }
     .msg.bot { align-self: flex-start; background: var(--blanco); border: 1px solid #d7e5d8; border-bottom-left-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
     .msg img { width: 100%; max-width: 240px; border-radius: 10px; display: block; margin-bottom: 6px; }
-    .msg a { color: var(--verde); font-weight: 600; text-decoration: underline; }
+    .msg a {
+      display: inline-block; margin-top: 3px;
+      background: var(--verde-suave); color: var(--verde);
+      border: 1px solid #b9d9bc; border-radius: 8px;
+      padding: 3px 8px; font-size: 0.85rem; font-weight: 600;
+      text-decoration: none;
+    }
 
     .cargando { display: flex; gap: 5px; padding: 10px 14px; align-self: flex-start; background: var(--blanco); border-radius: 14px; }
     .punto { width: 8px; height: 8px; background: var(--verde); border-radius: 50%; animation: latir 1.2s infinite ease-in-out; }
@@ -106,7 +112,7 @@
     function renderizarInicio() {
       chatEl.innerHTML = '';
       if (historial.length === 0) {
-        agregarBurbuja('bot', '¡Hola! Toma una foto de tu planta con el botón 📷 y te diré su nombre, FODA, riego, vitaminas, diagnóstico de rescate, notas y precio aproximado.');
+        agregarBurbuja('bot', '¡Hola! Toma una foto de tu planta con el botón 📷 y te diré su nombre, FODA, riego, vitaminas, diagnóstico de rescate con dosis exactas, notas y precio aproximado.');
         return;
       }
       historial.forEach(item => {
