@@ -35,7 +35,7 @@ Si recibes una pregunta de seguimiento, respóndela de forma directa, cálida y 
     const contents = [...(historial || []), { role: 'user', parts }];
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -44,10 +44,16 @@ Si recibes una pregunta de seguimiento, respóndela de forma directa, cálida y 
     );
 
     const data = await response.json();
-    const texto = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'No pude analizar la imagen, intenta con otra foto más clara.';
 
+    if (!response.ok || data.error) {
+      return res.status(500).json({
+        error: `Error de Gemini: ${data?.error?.message || response.statusText}`
+      });
+    }
+
+    const texto = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'La respuesta llegó vacía.';
     res.status(200).json({ respuesta: texto });
   } catch (err) {
-    res.status(500).json({ error: 'Error al conectar con Gemini' });
+    res.status(500).json({ error: 'Error al conectar con Gemini: ' + err.message });
   }
 }
