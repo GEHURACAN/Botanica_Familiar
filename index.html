@@ -117,10 +117,22 @@ function pantalla(titulo, enPlanta) {
   $('lblFoto').textContent = enPlanta ? '📷 Ver cómo sigue' : '📷 Planta nueva';
 }
 
+function perfiles() {
+  try { return JSON.parse(localStorage.getItem('bf_perfiles')) || ['Mamá', 'Papá']; }
+  catch { return ['Mamá', 'Papá']; }
+}
 function elegir() {
   quien = null;
   pantalla('🌿 ¿Quién eres?', false);
-  ['Mamá', 'Papá'].forEach(n => boton(chat, n, () => entrar(n)));
+  perfiles().forEach(n => boton(chat, n, () => entrar(n)));
+  boton(chat, '➕ Otra persona', () => {
+    const n = prompt('¿Cómo te llamas?')?.trim().slice(0, 20);
+    if (!n) return;
+    const lista = perfiles();
+    const existe = lista.find(x => x.toLowerCase() === n.toLowerCase());
+    if (!existe) try { localStorage.setItem('bf_perfiles', JSON.stringify([...lista, n])); } catch {}
+    entrar(existe || n);
+  });
 }
 async function entrar(nombre) {
   try { jardin = await almacen('readonly', s => s.get(nombre)) || []; }
