@@ -57,6 +57,19 @@
 const $ = id => document.getElementById(id);
 const chat = $('chat'), texto = $('texto');
 let quien = null, jardin = [], actual = null, ocupado = false;
+let clave = '';
+try { clave = localStorage.getItem('bf_clave') || ''; } catch {}
+function pedirClave() {
+  if (!clave) {
+    clave = prompt('Escribe la clave familiar')?.trim() || '';
+    try { localStorage.setItem('bf_clave', clave); } catch {}
+  }
+  return clave;
+}
+function olvidarClave() {
+  clave = '';
+  try { localStorage.removeItem('bf_clave'); } catch {}
+}
 
 // IndexedDB: aguanta muchas más fotos que localStorage
 const db = new Promise((ok, mal) => {
@@ -181,12 +194,14 @@ async function consultar(pregunta, foto) {
   const mia = burbuja('user', pregunta, foto);
   const espera = burbuja('user', '⏳ Revisando...');
   try {
+    if (!pedirClave()) throw new Error('Se necesita la clave familiar.');
     const res = await fetch('/api/analizar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pregunta, imagenBase64: foto || planta.foto, historial: planta.mensajes.slice(-12) })
+      body: JSON.stringify({ clave, pregunta, imagenBase64: foto || planta.foto, historial: planta.mensajes.slice(-12) })
     });
     const data = await res.json();
+    if (res.status === 401) olvidarClave();
     if (!res.ok || data.error) throw new Error(data.error || 'El servidor falló.');
     planta.mensajes.push({ role: 'user', parts: [{ text: pregunta }], img: foto },
                          { role: 'model', parts: [{ text: data.respuesta }] });
