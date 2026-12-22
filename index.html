@@ -28,31 +28,50 @@
   .fotos .btn { flex:1; justify-content:center; }
   #texto { flex:1; min-width:0; border:1px solid #cdd8ce; border-radius:12px; padding:10px 12px; font-size:1.05rem; }
   input[type=file] { position:absolute; opacity:0; width:1px; height:1px; }
+  [hidden] { display:none !important; }
+  h1 { flex:1; text-align:center; }
+  #chat > button { flex-shrink:0; justify-content:center; }
+  .planta { gap:12px; justify-content:flex-start !important; }
+  .planta img { width:72px; height:72px; object-fit:cover; border-radius:10px; }
+  #escribir { display:flex; gap:8px; width:100%; }
 </style>
 </head>
 <body>
 <header>
-  <h1>🌿 Botánica Familiar</h1>
-  <button id="nuevo">Nueva planta</button>
+  <button id="volver" hidden>⬅ Jardín</button>
+  <h1 id="titulo">🌿 Botánica Familiar</h1>
+  <button id="cambiar" hidden>Cambiar</button>
 </header>
 <main id="chat" aria-live="polite"></main>
-<footer>
+<footer id="pie">
   <div class="fotos">
-    <label class="btn">📷 Tomar foto<input type="file" accept="image/*" capture="environment"></label>
+    <label class="btn"><span id="lblFoto">📷 Planta nueva</span><input type="file" accept="image/*" capture="environment"></label>
     <label class="btn">🖼️ Galería<input type="file" accept="image/*"></label>
   </div>
-  <input type="text" id="texto" maxlength="500" placeholder="Pregunta sobre la planta...">
-  <button id="enviar">Enviar</button>
+  <div id="escribir">
+    <input type="text" id="texto" maxlength="500" placeholder="Pregunta sobre la planta...">
+    <button id="enviar">Enviar</button>
+  </div>
 </footer>
 <script>
 const $ = id => document.getElementById(id);
 const chat = $('chat'), texto = $('texto');
-let historial = leer('plantas_historial', []);
-let foto = leer('plantas_foto', null);
-let ocupado = false;
+let quien = null, jardin = [], actual = null, ocupado = false;
 
-function leer(k, def) { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } }
-function guardar(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+// IndexedDB: aguanta muchas más fotos que localStorage
+const db = new Promise((ok, mal) => {
+  const r = indexedDB.open('botanica', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('jardines');
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => mal(r.error);
+});
+async function almacen(modo, accion) {
+  const t = (await db).transaction('jardines', modo);
+  const r = accion(t.objectStore('jardines'));
+  return new Promise((ok, mal) => { t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => mal(t.error); });
+}
+const guardar = () => almacen('readwrite', s => s.put(jardin, quien))
+  .catch(() => alert('No se pudo guardar. Revisa el espacio del teléfono.'));
 
 const escapar = t => t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const formatear = t => escapar(t)
@@ -62,6 +81,13 @@ const formatear = t => escapar(t)
   .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
   .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
 
+function boton(padre, etiqueta, accion) {
+  const b = document.createElement('button');
+  b.textContent = etiqueta;
+  b.onclick = () => { if (!ocupado) accion(); };
+  padre.appendChild(b);
+  return b;
+}
 function burbuja(tipo, t, img) {
   const div = document.createElement('div');
   div.className = 'msg ' + tipo;
@@ -69,51 +95,97 @@ function burbuja(tipo, t, img) {
   const span = document.createElement('span');
   span.innerHTML = tipo === 'bot' ? formatear(t) : escapar(t);
   div.appendChild(span);
-  if (tipo === 'bot' && 'speechSynthesis' in window) {
-    const b = document.createElement('button');
-    b.textContent = '🔊 Escuchar';
-    b.onclick = () => {
-      if (speechSynthesis.speaking) return speechSynthesis.cancel();
-      const voz = new SpeechSynthesisUtterance(span.textContent.replace(/\p{Extended_Pictographic}/gu, ''));
-      voz.lang = 'es-MX';
-      speechSynthesis.speak(voz);
-    };
-    div.appendChild(b);
-  }
+  if (tipo === 'bot' && 'speechSynthesis' in window) boton(div, '🔊 Escuchar', () => {
+    if (speechSynthesis.speaking) return speechSynthesis.cancel();
+    const voz = new SpeechSynthesisUtterance(span.textContent.replace(/\p{Extended_Pictographic}/gu, ''));
+    voz.lang = 'es-MX';
+    speechSynthesis.speak(voz);
+  });
   chat.appendChild(div);
-  // En respuestas largas se muestra el inicio, no el final
   chat.scrollTop = tipo === 'bot' ? div.offsetTop - chat.offsetTop - 10 : chat.scrollHeight;
   return div;
+}
+
+function pantalla(titulo, enPlanta) {
+  window.speechSynthesis?.cancel();
+  chat.innerHTML = '';
+  $('titulo').textContent = titulo;
+  $('volver').hidden = !enPlanta;
+  $('cambiar').hidden = enPlanta || !quien;
+  $('pie').hidden = !quien;
+  $('escribir').hidden = !enPlanta;
+  $('lblFoto').textContent = enPlanta ? '📷 Ver cómo sigue' : '📷 Planta nueva';
+}
+
+function elegir() {
+  quien = null;
+  pantalla('🌿 ¿Quién eres?', false);
+  ['Mamá', 'Papá'].forEach(n => boton(chat, n, () => entrar(n)));
+}
+async function entrar(nombre) {
+  try { jardin = await almacen('readonly', s => s.get(nombre)) || []; }
+  catch { return alert('No pude abrir el jardín. Cierra la app e intenta otra vez.'); }
+  quien = nombre;
+  try { localStorage.setItem('bf_quien', nombre); } catch {}
+  verJardin();
+}
+
+function verJardin() {
+  actual = null;
+  pantalla('🌿 Jardín de ' + quien, false);
+  if (!jardin.length) burbuja('bot', 'Tu jardín está vacío. Toca "Planta nueva" y toma una foto.');
+  jardin.forEach(p => {
+    const b = boton(chat, p.nombre, () => abrir(p));
+    b.className = 'planta';
+    b.prepend(Object.assign(new Image(), { src: p.foto, alt: '' }));
+  });
+}
+function abrir(p) {
+  actual = p;
+  pantalla(p.nombre, true);
+  const acciones = document.createElement('div');
+  acciones.className = 'fotos';
+  chat.appendChild(acciones);
+  boton(acciones, '✏️ Cambiar nombre', () => {
+    const n = prompt('¿Cómo se llama esta planta?', p.nombre)?.trim();
+    if (n) { p.nombre = n.slice(0, 30); guardar(); abrir(p); }
+  });
+  boton(acciones, '🗑️ Borrar', () => {
+    if (!confirm('¿Borrar ' + p.nombre + '?')) return;
+    jardin = jardin.filter(x => x !== p);
+    guardar(); verJardin();
+  });
+  p.mensajes.forEach(m => burbuja(m.role === 'user' ? 'user' : 'bot', m.parts[0].text, m.img));
 }
 
 function bloquear(si) {
   ocupado = si;
   document.body.classList.toggle('ocupado', si);
-  document.querySelectorAll('footer input, #enviar, #nuevo').forEach(e => e.disabled = si);
+  document.querySelectorAll('header button, footer input, #enviar').forEach(e => e.disabled = si);
 }
-
-async function consultar(pregunta) {
+async function consultar(pregunta, foto) {
+  const planta = actual;
   bloquear(true);
-  const espera = burbuja('user', '⏳ Revisando tu planta...');
+  const mia = burbuja('user', pregunta, foto);
+  const espera = burbuja('user', '⏳ Revisando...');
   try {
     const res = await fetch('/api/analizar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pregunta, imagenBase64: foto, historial })
+      body: JSON.stringify({ pregunta, imagenBase64: foto || planta.foto, historial: planta.mensajes.slice(-12) })
     });
     const data = await res.json();
     if (!res.ok || data.error) throw new Error(data.error || 'El servidor falló.');
+    planta.mensajes.push({ role: 'user', parts: [{ text: pregunta }], img: foto },
+                         { role: 'model', parts: [{ text: data.respuesta }] });
+    if (foto) planta.foto = foto;
+    if (!jardin.includes(planta)) jardin.unshift(planta);
+    await guardar();
     burbuja('bot', data.respuesta);
-    historial = [...historial,
-      { role: 'user', parts: [{ text: pregunta }] },
-      { role: 'model', parts: [{ text: data.respuesta }] }].slice(-12);
-    guardar('plantas_historial', historial);
+    if (planta.mensajes.length === 2) abrir(planta);
   } catch (e) {
     const error = burbuja('bot', '⚠️ No se pudo consultar. ' + (navigator.onLine ? e.message : 'No hay internet.'));
-    const b = document.createElement('button');
-    b.textContent = 'Reintentar';
-    b.onclick = () => { if (!ocupado) { error.remove(); consultar(pregunta); } };
-    error.appendChild(b);
+    boton(error, 'Reintentar', () => { mia.remove(); error.remove(); consultar(pregunta, foto); });
   } finally {
     espera.remove();
     bloquear(false);
@@ -129,46 +201,33 @@ async function comprimir(file) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.75);
 }
-
 document.querySelectorAll('input[type=file]').forEach(input => input.onchange = async () => {
   const file = input.files[0];
   input.value = '';
   if (!file || ocupado) return;
+  let foto;
   try { foto = await comprimir(file); }
-  catch { return burbuja('bot', '⚠️ No pude abrir esa foto. Intenta con otra.'); }
-  limpiar(false);
-  guardar('plantas_foto', foto);
-  burbuja('user', 'Analiza esta planta', foto);
-  consultar('Analiza esta planta.');
+  catch { return alert('No pude abrir esa foto. Intenta con otra.'); }
+  if (actual) return consultar('Foto nueva de esta misma planta. Compara con lo anterior: ¿mejoró, empeoró o sigue igual? ¿Qué hago ahora?', foto);
+  actual = { nombre: 'Planta ' + (jardin.length + 1), foto, mensajes: [] };
+  pantalla(actual.nombre, true);
+  consultar('Analiza esta planta.', foto);
 });
 
 function enviar() {
   const t = texto.value.trim();
   if (!t || ocupado) return;
   texto.value = '';
-  burbuja('user', t);
   consultar(t);
 }
 $('enviar').onclick = enviar;
 texto.onkeydown = e => { if (e.key === 'Enter') enviar(); };
+$('volver').onclick = verJardin;
+$('cambiar').onclick = elegir;
 
-function inicio() {
-  chat.innerHTML = '';
-  if (!historial.length) return burbuja('bot', '¡Hola! Toma una foto de tu planta y te digo cómo se llama, cómo cuidarla y cómo rescatarla si está enferma.');
-  historial.forEach((m, i) => burbuja(m.role === 'user' ? 'user' : 'bot', m.parts[0].text, i === 0 ? foto : null));
-}
-
-// Cada foto empieza un chat nuevo para no mezclar plantas
-function limpiar(borrarFoto = true) {
-  window.speechSynthesis?.cancel();
-  historial = [];
-  if (borrarFoto) foto = null;
-  try { localStorage.removeItem('plantas_historial'); localStorage.removeItem('plantas_foto'); } catch {}
-  if (borrarFoto) inicio(); else chat.innerHTML = '';
-}
-$('nuevo').onclick = () => { if (confirm('¿Borrar esta conversación?')) limpiar(); };
-
-inicio();
+let ultimo = null;
+try { ultimo = localStorage.getItem('bf_quien'); } catch {}
+ultimo ? entrar(ultimo) : elegir();
 </script>
 </body>
 </html>
