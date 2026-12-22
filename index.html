@@ -99,13 +99,14 @@
       return txt
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
         .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     }
 
     function renderizarInicio() {
       chatEl.innerHTML = '';
       if (historial.length === 0) {
-        agregarBurbuja('bot', '¡Hola! Toma una foto de tu planta con el botón 📷 y te diré su nombre, FODA, riego, vitaminas, notas y precio aproximado.');
+        agregarBurbuja('bot', '¡Hola! Toma una foto de tu planta con el botón 📷 y te diré su nombre, FODA, riego, vitaminas, diagnóstico de rescate, notas y precio aproximado.');
         return;
       }
       historial.forEach(item => {
