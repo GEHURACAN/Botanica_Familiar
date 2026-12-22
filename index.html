@@ -41,6 +41,7 @@
     .msg.user { align-self: flex-end; background: var(--verde); color: #fff; border-bottom-right-radius: 4px; }
     .msg.bot { align-self: flex-start; background: var(--blanco); border: 1px solid #d7e5d8; border-bottom-left-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
     .msg img { width: 100%; max-width: 240px; border-radius: 10px; display: block; margin-bottom: 6px; }
+    .msg a { color: var(--verde); font-weight: 600; text-decoration: underline; }
 
     .cargando { display: flex; gap: 5px; padding: 10px 14px; align-self: flex-start; background: var(--blanco); border-radius: 14px; }
     .punto { width: 8px; height: 8px; background: var(--verde); border-radius: 50%; animation: latir 1.2s infinite ease-in-out; }
@@ -94,6 +95,13 @@
     const textoInput = document.getElementById('texto');
     let historial = JSON.parse(localStorage.getItem('plantas_historial') || '[]');
 
+    function formatearTexto(txt) {
+      return txt
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    }
+
     function renderizarInicio() {
       chatEl.innerHTML = '';
       if (historial.length === 0) {
@@ -116,7 +124,7 @@
       }
       if (texto) {
         const span = document.createElement('span');
-        span.textContent = texto;
+        span.innerHTML = tipo === 'bot' ? formatearTexto(texto) : texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         div.appendChild(span);
       }
       chatEl.appendChild(div);
